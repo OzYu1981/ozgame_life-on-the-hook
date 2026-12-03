@@ -14,6 +14,6 @@ python server.py
 
 開啟 [本機遊戲](http://127.0.0.1:8778/)。連到同一服務的玩家共用前十名，成績儲存在 `.local/ranking.sqlite3`。可用 `--database` 指定持久化磁碟上的資料庫路徑。
 
-分享版使用 GitHub Pages 提供遊戲前端，透過 Cloudflare Worker 和 SQLite Durable Object 保存所有玩家的最高樓層。點工地排行榜的「首次登榜」並輸入 ID，即可提交此瀏覽器保存的最高樓層。之後每座塔結束時會自動同步新紀錄。排行榜每五秒更新前十名，已登榜的玩家在榜單下方可看到自己的名次，包括第十一名以後。
+分享版使用 GitHub Pages 提供遊戲前端，透過 Cloudflare Worker 和 SQLite Durable Object 保存所有玩家的最高樓層。第一局失敗後會在原樓層停留兩秒，再邀請玩家輸入名稱，提交本局的最終樓層。送出成功或略過後，吊車才會自動下降到 0F。首次邀請只顯示一次，略過後仍可點工地排行榜的「首次登榜」，提交已保存的最高樓層。之後每座塔結束時會自動同步新紀錄。排行榜每五秒更新前十名，已登榜的玩家在榜單下方可看到自己的名次，包括第十一名以後。
 
 若要部署自己的排行榜，先用 Wrangler 登入 Cloudflare，再在此目錄執行 `npx wrangler@4 deploy --config backend/wrangler.jsonc`。將 Worker 網址加上 `/api/ranking` 填入 `index.html` 的 `pages-ranking-api`，並將 `backend/wrangler.jsonc` 的 `GAME_ORIGIN` 設為你的 Pages 網站來源。

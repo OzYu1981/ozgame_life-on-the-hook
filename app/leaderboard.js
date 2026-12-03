@@ -93,6 +93,7 @@ function createSteelLeaderboard(read,save) {
     if(refreshing)return refreshing;
     async function update(){
       let result=await standings(player);
+      const previousRank=result.mine?.rank;
       confirmedFloor=result.mine?.floor??-1;
       if(confirmedFloor>=0)remember(confirmedFloor);
       while(bestFinished()>confirmedFloor){
@@ -102,7 +103,10 @@ function createSteelLeaderboard(read,save) {
         remember(confirmedFloor);
       }
       if(awaitingNotice>=0&&confirmedFloor>=awaitingNotice){
-        if(confirmedFloor===awaitingNotice)onRecord(confirmedFloor);
+        if(confirmedFloor===awaitingNotice){
+          const rank=result.mine.rank;
+          onRecord(confirmedFloor,rank<previousRank?rank:null);
+        }
         awaitingNotice=-1;
       }
       return result;
