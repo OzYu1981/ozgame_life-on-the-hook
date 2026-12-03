@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#15201f">
+  <meta name="pages-ranking-api" content="https://ozgame-life-on-the-hook-ranking.fortune-subject.workers.dev/api/ranking">
+  <title>吊掛人生 · Life on the Hook</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app/style.css?v=mobile-share-1">
+  <script defer src="app/rules.js?v=beam-contact-1"></script>
+  <script defer src="app/leaderboard.js?v=mobile-share-1"></script>
+  <script defer src="app/scene.js?v=beam-contact-1"></script>
+  <script defer src="app/audio.js?v=mobile-share-1"></script>
+  <script defer src="app/game.js?v=mobile-share-1"></script>
+  <script defer src="app/entry.js?v=winch-1"></script>
+</head>
+<body>
+<div class="frame-slot" id="frame-slot">
+  <section class="arrival" id="arrival" aria-labelledby="arrival-title">
+    <img class="arrival-art" id="arrival-art" src="assets/harbor-operator.webp" alt="夕陽下，吊車手在駕駛室操縱吊桿，俯瞰港口上方的鋼梁。" fetchpriority="high">
+    <header class="arrival-title">
+      <h1 id="arrival-title">吊掛人生</h1>
+      <span lang="en">LIFE ON THE HOOK</span>
+    </header>
+    <div class="arrival-dock">
+      <div class="arrival-status"><span id="load-status" role="status">正在載入工地</span><span id="load-percent" aria-hidden="true">0%</span></div>
+      <progress id="load-progress" max="100" value="0" aria-label="遊戲素材載入進度"></progress>
+      <button type="button" class="primary arrival-go" id="enter-game" hidden disabled><span>進入遊戲</span><i aria-hidden="true"></i></button>
+      <button type="button" class="primary arrival-go" id="retry-load" hidden>重新載入</button>
+    </div>
+  </section>
+  <main class="game-frame" id="game-frame" aria-labelledby="game-title" inert>
+    <header class="masthead">
+      <div class="title-lockup">
+        <i class="brand-icon" data-icon="hook" aria-hidden="true"></i>
+        <div><h1 id="game-title">吊掛人生</h1><small lang="en">LIFE ON THE HOOK</small></div>
+      </div>
+      <div class="record"><i data-icon="trophy"></i><span>最高紀錄</span><b><span id="best">00</span>F</b></div>
+      <div id="record-notice" role="status" hidden></div>
+    </header>
+    <section class="field-wrap" aria-label="吊裝現場">
+      <canvas id="field" role="button" tabindex="0" aria-label="點擊工地，以所選模擬點數下注並鬆鉤"></canvas>
+      <div class="field-hud">
+        <div class="location"><i data-icon="pin"></i><span id="zone">日落港區</span></div>
+        <div class="floor-flag"><span>目前樓層</span><strong id="floor-live">00</strong><b>F</b></div>
+      </div>
+      <div class="field-sides" id="field-sides">
+        <aside class="field-ranking" aria-labelledby="field-ranking-title">
+          <h2 id="field-ranking-title"><i data-icon="trophy"></i>排行榜 <small lang="en">TOP 10</small></h2>
+          <ol id="field-ranking-list" aria-label="最高樓層前十名" hidden></ol>
+          <p id="field-ranking-status">讀取中…</p>
+        </aside>
+        <aside class="inspection-rail" id="inspection-rail" aria-label="工程驗收">
+          <div class="inspection-goal"><b id="next-inspection">10F</b> 驗收</div>
+          <div class="inspection-scale" id="inspection-scale" role="progressbar" aria-label="本段驗收進度" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"></div>
+          <div class="inspection-bank"><span id="bank-label">待領</span> <b id="pending-bonus">0</b> 點</div>
+        </aside>
+      </div>
+      <div id="verdict" class="verdict" aria-hidden="true"><strong></strong><span></span></div>
+      <div id="inspection-award" class="inspection-award" aria-hidden="true" hidden>
+        <div class="award-floor"><i class="hatch"></i><span id="award-floor"></span><i class="hatch"></i></div>
+        <strong>恭喜玩家！</strong>
+        <div class="award-prize">驗收獎金 <b id="award-points"></b> 點</div>
+        <div id="award-detail" class="award-detail"></div>
+      </div>
+      <div class="command">
+        <div class="command-status"><span class="signal" aria-hidden="true"></span><b id="status">吊掛中</b></div>
+        <div class="live-odds" aria-label="目前速度與落梁倍率"><b id="speed-name">慢速</b><span>精準 <b data-live="perfect"></b></span><span>穩定 <b data-live="good"></b></span><span>切邊 <b data-live="cut"></b></span></div>
+        <fieldset class="stake-choice"><legend>本次押注</legend><div id="stakes"></div></fieldset>
+        <button id="action" class="primary"><i data-icon="drop"></i><span>押 10 點落梁</span></button>
+      </div>
+    </section>
+    <footer class="game-bar" aria-label="遊戲資訊與操作">
+      <div class="stat"><span>局號</span><strong id="round-id">001</strong></div>
+      <div class="stat"><span>入場點數</span><strong id="stake-value">10</strong></div>
+      <div class="stat prize"><span>本局獎金</span><strong id="prize">0.00</strong></div>
+      <div class="stat"><span>點數餘額</span><strong id="balance">1,000.00</strong></div>
+      <div class="menu-wrap">
+        <button id="menu-button" class="menu-trigger" aria-label="遊戲選單" aria-expanded="false" aria-controls="menu"><i data-icon="menu"></i></button>
+        <nav id="menu" class="dock-popover" aria-label="遊戲選單" hidden>
+          <button data-open="metrics"><i data-icon="meter"></i>施工儀表</button>
+          <button data-open="payouts"><i data-icon="layers"></i>本發派彩</button>
+          <button data-open="ledger"><i data-icon="drop"></i>落梁帳本</button>
+          <button data-open="info"><i data-icon="info"></i>玩法說明</button>
+          <button data-open="history"><i data-icon="align"></i>遊玩紀錄</button>
+          <button data-open="ranking"><i data-icon="trophy"></i>玩家排行榜</button>
+          <button id="menu-sound" aria-pressed="false"><i data-icon="mute"></i><span>音效關</span></button>
+          <button id="menu-music" aria-pressed="false"><i data-icon="music"></i><span>音樂關</span></button>
+        </nav>
+      </div>
+    </footer>
+  </main>
+</div>
+<dialog id="modal" aria-labelledby="dialog-title">
+  <div class="modal-body">
+    <div class="eyebrow"><i class="hatch"></i><span id="dialog-kicker"></span></div>
+    <h2 id="dialog-title"></h2>
+    <div id="dialog-content"></div>
+    <section id="metrics-view" class="readings" hidden>
+      <div class="reading"><span>目前樓層</span><strong><b id="floor">00</b> F</strong></div>
+      <div class="reading"><span>頂樓寬度</span><strong><b id="width">158</b> / 158</strong></div>
+      <div class="gauge"><i id="width-bar"></i></div>
+      <div class="reading"><span>精準連擊</span><strong><b id="combo">0</b> ×</strong></div>
+    </section>
+    <section id="payouts-view" hidden>
+      <table class="payout-table"><thead><tr><th>鬆鉤速度</th><th>精準</th><th>穩定</th><th>切邊</th><th>落空</th></tr></thead><tbody id="speed-rates"></tbody></table>
+      <p class="inspection-note">邊緣齊平為精準，突出 1 像素為穩定，突出 2 像素以上為切邊。重疊剩 3 像素以下判落空。每十層另加驗收獎金。</p>
+      <div class="return-note"><span>倍率含本金</span><span>本場返還 <b id="actual-return">—</b></span></div>
+    </section>
+    <section id="ledger-view" hidden><small>最近 3 注 · 模擬點數</small><div id="shots"><p>第一根鋼梁鬆鉤後開始記帳。</p></div></section>
+    <button class="dismiss" id="dismiss">關閉</button>
+  </div>
+</dialog>
+<p id="announce" role="status" aria-live="polite" class="sr"></p>
+</body></html>

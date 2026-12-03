@@ -1,0 +1,11 @@
+{
+  "name": "ozgame-life-on-the-hook-ranking",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "vars": { "GAME_ORIGIN": "https://ozyu1981.github.io" },
+  "durable_objects": {
+    "bindings": [{ "name": "BOARD", "class_name": "Leaderboard" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Leaderboard"] }]
+}
