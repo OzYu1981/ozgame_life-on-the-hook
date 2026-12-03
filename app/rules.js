@@ -3,7 +3,7 @@
 globalThis.SteelRules = (() => {
   const config = Object.freeze({
     maxWidth:158, minOverlap:3, swing:187, floorHeight:22,
-    dropDuration:.56, cameraDuration:.64, settleDuration:.72, missDuration:3, returnDuration:1,
+    dropDuration:.56, cameraDuration:.64, settleDuration:.72, missDuration:2, returnDuration:1,
     initialCredit:100000, stakes:Object.freeze([10,20,50,100]),
     milestone:10, bonusGrowth:1.25, contribution:.10
   });
