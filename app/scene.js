@@ -86,12 +86,16 @@ window.createSteelScene = function(canvas, {background,craneArt}) {
     ctx.drawImage(craneArt,joint,0,2136-joint,seam,tip+nose*unit,imageY,(2136-joint)*unit,seam*unit+.4);
     ctx.restore();
   }
-  function girder(cx,y,w,active=false) {
+  function girder(cx,y,w,active=false,tilt=0) {
     const x=SteelRules.beamLeft(cx,w), h=cfg.floorHeight;
     y=Math.round(y);
     const edge=active?"#53392e":"#293b40", face=active?"#a15536":"#547073";
     const highlight=active?"#ffcf84":"#c6cbbb", mid=active?"#db8d51":"#82948b";
-    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+    ctx.save();
+    if(tilt){
+      ctx.translate(cx,y+h);ctx.rotate(tilt);ctx.translate(-cx,-(y+h));
+    }
+    ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
     rect(x,y,w,h,edge);
     poly([x,y,x+w-3,y,x+w,y+2,x+3,y+3],highlight);
     rect(x+1,y+3,w-2,2,mid);
@@ -168,10 +172,16 @@ window.createSteelScene = function(canvas, {background,craneArt}) {
     crane(boomTop,H-22+s.camY*row,center);
     ground(s.camY*row);
     foundation(cx(0),baseY);
+    let landingTilt=0;
+    if(!reduce&&s.mode==="settle"&&s.rockOnLanding){
+      const t=Math.min(1,s.age/cfg.settleDuration);
+      const direction=s.clip?.dir??(s.floor%2?1:-1);
+      landingTilt=direction*.24*Math.sin(t*4*Math.PI)*(1-t);
+    }
     for(let i=Math.max(0,s.stack.length-Math.ceil(H/row)-1);i<s.stack.length;i++){
       const slab=s.stack[i], slabY=baseY-slab.n*row;
       if(s.mode==="returning"&&slab.n>Math.ceil(s.craneFloor))continue;
-      girder(cx(slab.x),slabY,slab.width);
+      girder(cx(slab.x),slabY,slab.width,false,slab.n===s.floor?landingTilt:0);
       if(slab.n%5===0){
         const signX=W-87;
         rect(signX,slabY,30,13,"#363d39");

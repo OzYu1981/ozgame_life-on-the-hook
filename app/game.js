@@ -152,7 +152,7 @@ window.startSteelGame = function(assets,audio) {
   let activeDock=null, lastTime=performance.now(), cameraAtMiss=0;
   const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
   const s={mode:"aim",floor:0,top:{x:0,width:cfg.maxWidth},stack:[],camY:0,craneFloor:0,x:0,
-    beamWidth:cfg.maxWidth,combo:0,tier:0,age:0,last:"",impact:0,clip:null,fallTime:cfg.dropDuration,releaseFloor:0};
+    beamWidth:cfg.maxWidth,combo:0,tier:0,age:0,last:"",impact:0,rockOnLanding:false,clip:null,fallTime:cfg.dropDuration,releaseFloor:0};
   const stakeButtons=cfg.stakes.map(stake=>{
     const b=button(String(stake),event=>{
       if (wallet.pending || s.mode!=="aim" || stake*100>wallet.credit) return;
@@ -245,7 +245,7 @@ window.startSteelGame = function(assets,audio) {
     icon(action.firstElementChild,s.mode==="aim"?"drop":"play");
   }
   function beginAim(){
-    s.mode="aim";s.age=0;s.beamWidth=s.top.width;
+    s.mode="aim";s.age=0;s.beamWidth=s.top.width;s.rockOnLanding=false;
     SteelRules.startSwing(s,s.floor);showSpeed();s.clip=null;
     $("verdict").className="verdict";refresh();
   }
@@ -321,6 +321,8 @@ window.startSteelGame = function(assets,audio) {
       cue("miss");refresh();return;
     }
     s.floor++;s.mode="settle";
+    // Use the suspended beam's width before cutting; the hit and payout are already settled.
+    s.rockOnLanding=s.beamWidth<=5&&Math.random()<.5;
     const widthRatio=s.beamWidth/cfg.maxWidth;
     s.impact=(.65+.35*widthRatio)*(result.kind==="cut"?.75:1);
     audio.play("impact",.87+.13*s.impact,1.08-.16*widthRatio);
@@ -509,7 +511,7 @@ window.startSteelGame = function(assets,audio) {
       for(const text of [
         "選擇 10、20、50 或 100 點。鋼梁會繞吊臂末端左右擺動，同一趟也會加速和減速。對齊塔頂時按落梁、點工地或按空白鍵，鬆鉤時才扣點。",
         "鬆鉤時鎖定畫面上的位置和速度。三種速度使用相同的落點判定，派彩依鬆鉤速度與接合結果計算。完整倍率可在「本發派彩」查看。",
-        "兩側邊緣對齊是 PERFECT，保留當前寬度。突出 1 個遊戲像素是 GOOD，修掉 1 像素。突出 2 像素以上算切邊，只留下有支撐的部分。只要與塔頂重疊至少 1 個遊戲像素就算接住，沒有重疊才落空。下一根沿用留下的寬度。",
+        "兩側邊緣對齊是 PERFECT，保留當前寬度。突出 1 個遊戲像素是 GOOD，修掉 1 像素。突出 2 像素以上算切邊，只留下有支撐的部分。只要與塔頂重疊至少 1 個遊戲像素就算接住，沒有重疊才落空。下一根沿用留下的寬度。若鬆鉤前的梁寬只有 1～5 個遊戲像素，接住時有機會輕晃後回正。",
         "落空時會在原樓層停留 "+cfg.missDuration+" 秒。首局會先邀請你輸入名稱登榜，送出或略過後，吊車才會回到 0F。登榜後，每座塔結束時會自動同步新紀錄。已入帳點數保留，餘額低於 10 點可免費補充 1,000 點。"
       ]){const li=document.createElement("li");li.textContent=text;ol.append(li);}
       content.append(ol,paragraph("每成功一層，待領獎金乘 1.25，再加本次押注的 10%。每十層全數派回，落空則清除這段待領獎金。每次押 10 點並連成十層，可額外領約 33.25 點。"),paragraph("參考模型假設慢速、標準、快速各占投注額 25%、50%、25%，各速度精準／穩定／切邊／落空占 25%、25%、30%、20%，每注獨立。基礎派彩 "+SteelRules.baseReturn+"% 加驗收獎金 "+SteelRules.bonusReturn+"%，合計 "+(SteelRules.baseReturn+SteelRules.bonusReturn)+"%。個人返還依實際落點計算。"));
