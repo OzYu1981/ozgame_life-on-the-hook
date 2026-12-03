@@ -2,8 +2,9 @@
 
 globalThis.SteelRules = (() => {
   const config = Object.freeze({
-    maxWidth:158, minOverlap:3, swing:187, floorHeight:22,
+    maxWidth:158, swing:187, floorHeight:22,
     dropDuration:.56, cameraDuration:.64, settleDuration:.72, missDuration:2, returnDuration:1,
+    balanceWidth:4, balanceDuration:1.05, slipDuration:.32,
     initialCredit:100000, stakes:Object.freeze([10,20,50,100]),
     milestone:10, bonusGrowth:1.25, contribution:.10
   });
@@ -50,14 +51,19 @@ globalThis.SteelRules = (() => {
   function beamLeft(x,width){return Math.round(x-width/2);}
   function judge(top,x){
     const left=beamLeft(x,top.width), support=beamLeft(top.x,top.width);
-    const offset=left-support, overhang=Math.abs(offset), overlap=top.width-overhang;
-    if(overlap<=config.minOverlap)return {kind:"miss",x,width:0};
+    const sharedLeft=Math.max(left,support), sharedRight=Math.min(left,support)+top.width;
+    const overlap=sharedRight-sharedLeft;
+    if(overlap<=0)return {kind:"miss",x,width:0};
+    const offset=left-support, overhang=Math.abs(offset);
     if(!overhang)return {kind:"perfect",x:top.x,width:top.width};
     return {
       kind:overhang===1?"good":"cut",
-      x:Math.max(left,support)+overlap/2,width:overlap,
+      x:sharedLeft+overlap/2,width:overlap,
       clip:{dir:Math.sign(offset),width:overhang,x:offset<0?left+overhang/2:left+top.width-overhang/2}
     };
   }
-  return {config,speeds,baseReturn,bonusReturn,startSwing,advanceSwing,beamLeft,judge};
+  function holdsAfterRock(supported,width,random=Math.random){
+    return supported===width||random()<supported/width;
+  }
+  return {config,speeds,baseReturn,bonusReturn,startSwing,advanceSwing,beamLeft,judge,holdsAfterRock};
 })();

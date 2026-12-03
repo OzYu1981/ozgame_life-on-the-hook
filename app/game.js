@@ -152,7 +152,7 @@ window.startSteelGame = function(assets,audio) {
   let activeDock=null, lastTime=performance.now(), cameraAtMiss=0;
   const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
   const s={mode:"aim",floor:0,top:{x:0,width:cfg.maxWidth},stack:[],camY:0,craneFloor:0,x:0,
-    beamWidth:cfg.maxWidth,combo:0,tier:0,age:0,last:"",impact:0,clip:null,fallTime:cfg.dropDuration,releaseFloor:0};
+    beamWidth:cfg.maxWidth,combo:0,tier:0,age:0,last:"",impact:0,clip:null,contact:null,fallTime:cfg.dropDuration,releaseFloor:0};
   const stakeButtons=cfg.stakes.map(stake=>{
     const b=button(String(stake),event=>{
       if (wallet.pending || s.mode!=="aim" || stake*100>wallet.credit) return;
@@ -234,6 +234,8 @@ window.startSteelGame = function(assets,audio) {
     const modes={
       aim:["吊掛中","押 "+wallet.stake+" 點落梁","點擊工地或按空白鍵下注落梁"],
       fall:["落梁中","已押 "+wallet.stake+" 點","鋼梁已鬆鉤，落地結算"],
+      balance:["鋼梁搖晃中","等待鋼梁站穩","正在判定支撐是否穩定"],
+      slip:["鋼梁滑落","鋼梁滑落","本發未能站穩"],
       settle:["鋼梁就位","已派彩","下一根鋼梁準備中"],
       miss:["吊掛工程失敗","本發派回 0 點","即將自動回到地面"],
       returning:["回到最下層","回到最下層","抵達 0F 後可再次落梁"]
@@ -245,7 +247,7 @@ window.startSteelGame = function(assets,audio) {
     icon(action.firstElementChild,s.mode==="aim"?"drop":"play");
   }
   function beginAim(){
-    s.mode="aim";s.age=0;s.beamWidth=s.top.width;
+    s.mode="aim";s.age=0;s.beamWidth=s.top.width;s.contact=null;
     SteelRules.startSwing(s,s.floor);showSpeed();s.clip=null;
     $("verdict").className="verdict";refresh();
   }
@@ -302,15 +304,28 @@ window.startSteelGame = function(assets,audio) {
   }
   function land(){
     if(s.mode!=="fall"||!wallet.pending)return;
-    const speed=SteelRules.speeds[wallet.pending.tier];
     const result=SteelRules.judge(s.top,s.x);
+    if(result.width>0&&result.width<=cfg.balanceWidth){
+      s.contact=result;s.mode="balance";s.age=0;
+      const verdict=$("verdict");
+      verdict.className="verdict show";verdict.firstElementChild.textContent="鋼梁搖晃中";
+      verdict.lastElementChild.textContent="支撐 "+result.width+" / "+s.beamWidth+" 像素";
+      $("announce").textContent="鋼梁已接觸塔頂，等待站穩。";
+      audio.play("impact",.78,1.05);
+      if(!reducedMotion.matches)navigator.vibrate?.(20);
+      refresh();return;
+    }
+    finishLanding(result);
+  }
+  function finishLanding(result){
+    const speed=SteelRules.speeds[wallet.pending.tier];
     const payout=settleBet(result.kind);
     s.last=result.kind;s.age=0;
     if(result.kind==="miss"){
       s.mode="miss";s.combo=0;cameraAtMiss=s.camY;
       const verdict=$("verdict");
       verdict.className="verdict show failed";verdict.firstElementChild.textContent="吊掛工程失敗";
-      verdict.lastElementChild.textContent="本塔 "+s.floor+"F"+(board.player?" · 個人最高 "+best+"F":"")+" · 本發派回 0 點";
+      verdict.lastElementChild.textContent=(s.contact?"鋼梁滑落 · ":"")+"本塔 "+s.floor+"F"+(board.player?" · 個人最高 "+best+"F":"")+" · 本發派回 0 點";
       $("announce").textContent="吊掛工程失敗。本塔 "+s.floor+" 層，本發派回 0 點。";
       history=[{name:"本機",floor:s.floor,date:Date.now()},...history].slice(0,20);save("history",history);
       if(board.available&&!board.player&&firstInvite===null){
@@ -323,7 +338,7 @@ window.startSteelGame = function(assets,audio) {
     s.floor++;s.mode="settle";
     const widthRatio=s.beamWidth/cfg.maxWidth;
     s.impact=(.65+.35*widthRatio)*(result.kind==="cut"?.75:1);
-    audio.play("impact",.87+.13*s.impact,1.08-.16*widthRatio);
+    if(!s.contact)audio.play("impact",.87+.13*s.impact,1.08-.16*widthRatio);
     s.combo=result.kind==="perfect"?s.combo+1:0;
     s.clip=result.clip??null;
     s.top={x:result.x,width:result.width};s.stack.push({...s.top,n:s.floor});
@@ -343,7 +358,7 @@ window.startSteelGame = function(assets,audio) {
       award.hidden=false;awardTime=2.4;
       $("announce").textContent="恭喜玩家！"+s.floor+" 樓驗收通過，驗收獎金 "+points(bonus)+" 點已入帳。本發合計派回 "+points(payout)+" 點。";
     }
-    if(!reducedMotion.matches)navigator.vibrate?.(Math.round(23*s.impact));
+    if(!s.contact&&!reducedMotion.matches)navigator.vibrate?.(Math.round(23*s.impact));
     if(result.kind==="cut")audio.play("cut",.68,1,85);
     if(bonus)audio.play("milestone",.82,1,150);
     else if(result.kind==="perfect")audio.play(big?"combo":"perfect",.78,1,150);
@@ -387,8 +402,18 @@ window.startSteelGame = function(assets,audio) {
       SteelRules.advanceSwing(s,s.floor,dt);showSpeed();
     }else{
       s.age+=dt;
-      if(s.mode==="fall"&&s.age>=s.fallTime){land();if(s.mode==="miss")return;}
+      if(s.mode==="fall"&&s.age>=s.fallTime)land();
+      else if(s.mode==="balance"&&s.age>=cfg.balanceDuration){
+        if(SteelRules.holdsAfterRock(s.contact.width,s.beamWidth))finishLanding(s.contact);
+        else{
+          s.mode="slip";s.age=0;
+          $("verdict").firstElementChild.textContent="鋼梁滑落";
+          $("announce").textContent="鋼梁失去支撐，正在滑落。";
+          refresh();
+        }
+      }else if(s.mode==="slip"&&s.age>=cfg.slipDuration)finishLanding({kind:"miss"});
       else if(s.mode==="settle"&&s.age>=cfg.settleDuration)beginAim();
+      if(s.mode==="miss")return;
     }
     if(s.mode==="settle"){
       const t=Math.min(1,s.age/cfg.cameraDuration);
@@ -509,10 +534,10 @@ window.startSteelGame = function(assets,audio) {
       for(const text of [
         "選擇 10、20、50 或 100 點。鋼梁會繞吊臂末端左右擺動，同一趟也會加速和減速。對齊塔頂時按落梁、點工地或按空白鍵，鬆鉤時才扣點。",
         "鬆鉤時鎖定畫面上的位置和速度。三種速度使用相同的落點判定，派彩依鬆鉤速度與接合結果計算。完整倍率可在「本發派彩」查看。",
-        "兩側邊緣對齊是 PERFECT，保留當前寬度。突出 1 個遊戲像素是 GOOD，修掉 1 像素。突出 2 像素以上算切邊，只留下有支撐的部分。重疊剩 3 像素以下判落空。下一根沿用留下的寬度。",
+        "兩側邊緣對齊是 PERFECT，保留當前寬度。突出 1 個遊戲像素是 GOOD，修掉 1 像素。突出 2 像素以上算切邊，只留下有支撐的部分。沒有重疊就直接落空。重疊 1～4 像素會先左右搖晃，穩住機率等於重疊寬度除以本根梁寬。完全對齊一定穩住。滑落派回 0 點。下一根沿用留下的寬度。",
         "落空時會在原樓層停留 "+cfg.missDuration+" 秒。首局會先邀請你輸入名稱登榜，送出或略過後，吊車才會回到 0F。登榜後，每座塔結束時會自動同步新紀錄。已入帳點數保留，餘額低於 10 點可免費補充 1,000 點。"
       ]){const li=document.createElement("li");li.textContent=text;ol.append(li);}
-      content.append(ol,paragraph("每成功一層，待領獎金乘 1.25，再加本次押注的 10%。每十層全數派回，落空則清除這段待領獎金。每次押 10 點並連成十層，可額外領約 33.25 點。"),paragraph("參考模型假設慢速、標準、快速各占投注額 25%、50%、25%，各速度精準／穩定／切邊／落空占 25%、25%、30%、20%，每注獨立。基礎派彩 "+SteelRules.baseReturn+"% 加驗收獎金 "+SteelRules.bonusReturn+"%，合計 "+(SteelRules.baseReturn+SteelRules.bonusReturn)+"%。個人返還依實際落點計算。"));
+      content.append(ol,paragraph("每成功一層，待領獎金乘 1.25，再加本次押注的 10%。每十層全數派回，落空則清除這段待領獎金。每次押 10 點並連成十層，可額外領約 33.25 點。"),paragraph("參考模型假設慢速、標準、快速各占投注額 25%、50%、25%，各速度最終精準／穩定／切邊／失敗（含滑落）占 25%、25%、30%、20%，每注獨立。基礎派彩 "+SteelRules.baseReturn+"% 加驗收獎金 "+SteelRules.bonusReturn+"%，合計 "+(SteelRules.baseReturn+SteelRules.bonusReturn)+"%。個人返還依實際落點計算。"));
     }else if(kind==="result"){
       if(scoreOK(firstInvite)){
         firstInvite="shown";save("first-ranking-invite",firstInvite);
