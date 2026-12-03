@@ -182,7 +182,8 @@ window.createSteelScene = function(canvas, {background,craneArt}) {
     const hangY=boomY+Math.sqrt(rope*rope-s.x*s.x)+37;
     const detached=s.mode!=="aim";
     // Recover the unloaded hook towards its fixed sheave after release.
-    const freeAge=s.mode==="fall"?s.age:s.age+s.fallTime;
+    const afterMiss=s.mode==="returning"?Math.max(0,s.age-cfg.missDuration):0;
+    const freeAge=s.mode==="fall"?s.age:s.fallTime+(s.mode==="miss"||s.mode==="returning"?afterMiss:s.age);
     const dx=detached?s.x*Math.exp(-freeAge*4):s.x;
     const length=rope-(detached?Math.min(20,freeAge*65):0);
     const hookX=center+dx,hookY=boomY+Math.sqrt(length*length-dx*dx)+7;
@@ -195,12 +196,12 @@ window.createSteelScene = function(canvas, {background,craneArt}) {
         rect(end-2,hangY-2,4,3,"#d6a45e");
       }
       girder(flyX,hangY,s.beamWidth,true);
-    }else if(s.mode==="fall"||s.mode==="miss"){
+    }else if(s.mode==="fall"||s.mode==="miss"||s.mode==="returning"){
       const target=baseY-s.releaseFloor*row-row;
-      const y=s.mode==="fall"?hangY+Math.max(0,target-hangY)*Math.min(1,s.age/s.fallTime)**2:target+420*s.age+460*s.age*s.age;
+      const y=s.mode==="fall"?hangY+Math.max(0,target-hangY)*Math.min(1,s.age/s.fallTime)**2:target+420*afterMiss+460*afterMiss*afterMiss;
       if(s.mode==="fall")girder(flyX,y,s.beamWidth,true);
       else{
-        ctx.save();ctx.translate(flyX,y);ctx.rotate(Math.sign(s.x-s.top.x)*s.age*.7);girder(0,0,s.beamWidth,true);ctx.restore();
+        ctx.save();ctx.translate(flyX,y);ctx.rotate(Math.sign(s.x-s.top.x)*afterMiss*.7);girder(0,0,s.beamWidth,true);ctx.restore();
       }
     }
     if(s.mode==="settle"){

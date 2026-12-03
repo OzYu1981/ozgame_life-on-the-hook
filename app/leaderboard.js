@@ -65,12 +65,11 @@ function createSteelLeaderboard(read,save) {
     if(floor>old)save(completedKey(),floor);
   }
   // This high-water mark remains available after a reload or a lost response.
-  function finish(floor,onRecord){
+  function finish(floor){
     if(activePlayer()){
       if(floor>bestFinished()){
         remember(floor);
-        if(confirmedFloor>=0)onRecord(floor);
-        else awaitingNotice=floor;
+        awaitingNotice=floor;
       }
       return true;
     }
@@ -96,18 +95,23 @@ function createSteelLeaderboard(read,save) {
       let result=await standings(player);
       confirmedFloor=result.mine?.floor??-1;
       if(confirmedFloor>=0)remember(confirmedFloor);
-      if(awaitingNotice>confirmedFloor)onRecord(awaitingNotice);
-      awaitingNotice=-1;
       while(bestFinished()>confirmedFloor){
         const goal=bestFinished();
         result=await standings(player,goal);
         confirmedFloor=result.mine.floor;
         remember(confirmedFloor);
       }
+      if(awaitingNotice>=0&&confirmedFloor>=awaitingNotice){
+        if(confirmedFloor===awaitingNotice)onRecord(confirmedFloor);
+        awaitingNotice=-1;
+      }
       return result;
     }
     refreshing=update();
     try{return await refreshing;}finally{refreshing=null;}
   }
-  return {standings,clean,enroll,finish,sync,available,get player(){return activePlayer();}};
+  return {standings,clean,enroll,finish,sync,available,
+    restore(floor){if(activePlayer())remember(floor);},
+    get pending(){return Boolean(activePlayer())&&bestFinished()>confirmedFloor;},
+    get player(){return activePlayer();}};
 }

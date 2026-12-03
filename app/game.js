@@ -70,9 +70,20 @@ window.startSteelGame = function(assets,audio) {
   const modal=$("modal"), content=$("dialog-content"), action=$("action");
   let best=read("best",0), sound=audio.effectsOn, music=audio.musicOn;
   if(!scoreOK(best))best=0;
-  let history=records("history"), lastTower=history[0];
+  let history=records("history");
+  best=history.reduce((highest,tower)=>Math.max(highest,tower.floor),best);
   const board=createSteelLeaderboard(read,save);
+  if(best>0||history.length)board.restore(best);
   const fieldRanks=$("field-ranking-list"), rankStatus=$("field-ranking-status");
+  const rankAction=$("field-ranking-action");
+  let ownStanding=null;
+  function canEnroll(){return board.available&&!board.player&&(best>0||history.length>0);}
+  function showRankAction(){
+    rankAction.hidden=!board.available||(!board.player&&!canEnroll());
+    rankAction.textContent=board.player
+      ? (ownStanding?"我的名次 · 第 "+ownStanding.rank+" 名":"查看我的名次")
+      : "首次登榜 · "+best+"F";
+  }
   const fieldSides=$("field-sides"),rail=$("inspection-rail"),scale=$("inspection-scale"),award=$("inspection-award");
   const rankingPanel=fieldRanks.closest("aside");
   function placeRail(){
@@ -98,8 +109,14 @@ window.startSteelGame = function(assets,audio) {
     note.hidden=false;cue("record");
     clearTimeout(recordTimer);recordTimer=setTimeout(()=>{note.hidden=true;},3200);
   }
-  function paintFieldRanking(result){
+  function paintFieldRanking(result,queriedId=board.player){
     rankingRevision++;
+    const player=board.player;
+    if(player){
+      if(queriedId&&board.clean(queriedId).toLowerCase()===player.toLowerCase())ownStanding=result.mine;
+      else ownStanding=result.top.find(row=>row.name.toLowerCase()===player.toLowerCase())??ownStanding;
+    }
+    showRankAction();
     const rows=result.top.slice(0,10).map(player=>{
       const row=document.createElement("li");
       const rank=document.createElement("span"), id=document.createElement("span"), floor=document.createElement("b");
@@ -122,13 +139,13 @@ window.startSteelGame = function(assets,audio) {
         paintFieldRanking(result);
         if(modal.open&&updateOpenStandings)await updateOpenStandings(result);
       }
-    }catch{
+    }catch(error){
       if(revision===rankingRevision){
-        rankStatus.textContent="暫時無法更新";rankStatus.hidden=false;
+        rankStatus.textContent=board.pending?"成績待同步 · "+error.message:"暫時無法更新排行榜";rankStatus.hidden=false;
       }
     }
   }
-  let activeDock=null, lastTime=performance.now(), failedAt=0, cameraAtMiss=0;
+  let activeDock=null, lastTime=performance.now(), cameraAtMiss=0;
   const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
   const s={mode:"aim",floor:0,top:{x:0,width:cfg.maxWidth},stack:[],camY:0,craneFloor:0,x:0,
     beamWidth:cfg.maxWidth,combo:0,tier:0,age:0,last:"",impact:0,clip:null,fallTime:cfg.dropDuration,releaseFloor:0};
@@ -188,6 +205,7 @@ window.startSteelGame = function(assets,audio) {
     });
   }
   function refresh(){
+    showRankAction();
     $("floor").textContent=two(s.floor);$("floor-live").textContent=two(s.floor);$("best").textContent=two(best);
     const width=Math.round(s.top.width*10)/10;
     $("width").textContent=String(width);$("width-bar").style.transform="scaleX("+s.top.width/cfg.maxWidth+")";
@@ -278,21 +296,20 @@ window.startSteelGame = function(assets,audio) {
     $("announce").textContent=texts[kind]+"，押 "+bet.stake+" 點，派回 "+points(payout)+" 點，餘額 "+points(wallet.credit)+" 點。";
     return payout;
   }
-  function land(now){
+  function land(){
     if(s.mode!=="fall"||!wallet.pending)return;
     const speed=SteelRules.speeds[wallet.pending.tier];
     const result=SteelRules.judge(s.top,s.x);
     const payout=settleBet(result.kind);
     s.last=result.kind;s.age=0;
     if(result.kind==="miss"){
-      s.mode="miss";s.combo=0;failedAt=now;cameraAtMiss=s.camY;
+      s.mode="miss";s.combo=0;cameraAtMiss=s.camY;
       const verdict=$("verdict");
       verdict.className="verdict show failed";verdict.firstElementChild.textContent="吊掛工程失敗";
       verdict.lastElementChild.textContent="本塔 "+s.floor+"F · 本發派回 0 點";
       $("announce").textContent="吊掛工程失敗。本塔 "+s.floor+" 層，本發派回 0 點。";
-      lastTower={name:"本機",floor:s.floor,date:Date.now()};
-      history=[lastTower,...history].slice(0,20);save("history",history);
-      if(board.finish(s.floor,celebrateRecord))refreshFieldRanking();
+      history=[{name:"本機",floor:s.floor,date:Date.now()},...history].slice(0,20);save("history",history);
+      if(board.finish(s.floor))refreshFieldRanking();
       cue("miss");refresh();return;
     }
     s.floor++;s.mode="settle";
@@ -324,8 +341,8 @@ window.startSteelGame = function(assets,audio) {
     else if(result.kind==="perfect")audio.play(big?"combo":"perfect",.78,1,150);
     refresh();
   }
-  function advanceReturn(now){
-    s.age=(now-failedAt)/1000;
+  function advanceReturn(elapsed){
+    s.age+=elapsed;
     if(s.age<cfg.missDuration)return;
     if(s.mode==="miss"){
       s.mode="returning";
@@ -344,9 +361,11 @@ window.startSteelGame = function(assets,audio) {
     }
   }
   function advance(now){
-    const dt=Math.min(.05,Math.max(0,(now-lastTime)/1000));lastTime=now;
-    if(s.mode==="miss"||s.mode==="returning"){advanceReturn(now);return;}
-    if(document.hidden||modal.open||activeDock)return;
+    const elapsed=Math.max(0,(now-lastTime)/1000);lastTime=now;
+    if(document.hidden)return;
+    if(s.mode==="miss"||s.mode==="returning"){advanceReturn(elapsed);return;}
+    if(modal.open||activeDock)return;
+    const dt=Math.min(.05,elapsed);
     if(!award.hidden){
       awardTime-=dt;
       if(awardTime<=0){award.hidden=true;showInspectionProgress();}
@@ -355,7 +374,7 @@ window.startSteelGame = function(assets,audio) {
       SteelRules.advanceSwing(s,s.floor,dt);showSpeed();
     }else{
       s.age+=dt;
-      if(s.mode==="fall"&&s.age>=s.fallTime){land(now);if(s.mode==="miss")return;}
+      if(s.mode==="fall"&&s.age>=s.fallTime){land();if(s.mode==="miss")return;}
       else if(s.mode==="settle"&&s.age>=cfg.settleDuration)beginAim();
     }
     if(s.mode==="settle"){
@@ -432,8 +451,8 @@ window.startSteelGame = function(assets,audio) {
       send.disabled=true;input.readOnly=true;output.replaceChildren(paragraph("讀取排名中…"));
       try{
         const revision=rankingRevision;
-        const result=posting?await board.enroll(id,lastTower.floor):await board.standings(id);
-        if(posting||revision===rankingRevision)paintFieldRanking(result);
+        const result=posting?await board.enroll(id,best):await board.standings(id);
+        if(posting||revision===rankingRevision)paintFieldRanking(result,id);
         if(posting)refreshFieldRanking();
         renderStandings(id,result);
         if(form.isConnected){
@@ -472,22 +491,23 @@ window.startSteelGame = function(assets,audio) {
         "選擇 10、20、50 或 100 點。鋼梁會繞吊臂末端左右擺動，同一趟也會加速和減速。對齊塔頂時按落梁、點工地或按空白鍵，鬆鉤時才扣點。",
         "鬆鉤時鎖定畫面上的位置和速度。三種速度使用相同的落點判定，派彩依鬆鉤速度與接合結果計算。完整倍率可在「本發派彩」查看。",
         "兩側邊緣對齊是 PERFECT，保留當前寬度。突出 1 個遊戲像素是 GOOD，修掉 1 像素。突出 2 像素以上算切邊，只留下有支撐的部分。重疊剩 3 像素以下判落空。下一根沿用留下的寬度。",
-        "落空後會顯示「吊掛工程失敗」，再顯示「回到最下層」，鏡頭自動回到 0F。可在選單的「玩家排行榜」用上座塔的成績首次登榜，之後突破紀錄會自動更新。已入帳點數保留，餘額低於 10 點可免費補充 1,000 點。"
+        "落空時會在原樓層停留三秒，再顯示「回到最下層」並下降至 0F。點排行榜的「首次登榜」，可用這個瀏覽器保存的最高樓層登榜。之後每座塔結束時會自動同步新紀錄。已入帳點數保留，餘額低於 10 點可免費補充 1,000 點。"
       ]){const li=document.createElement("li");li.textContent=text;ol.append(li);}
       content.append(ol,paragraph("每成功一層，待領獎金乘 1.25，再加本次押注的 10%。每十層全數派回，落空則清除這段待領獎金。每次押 10 點並連成十層，可額外領約 33.25 點。"),paragraph("參考模型假設慢速、標準、快速各占投注額 25%、50%、25%，各速度精準／穩定／切邊／落空占 25%、25%、30%、20%，每注獨立。基礎派彩 "+SteelRules.baseReturn+"% 加驗收獎金 "+SteelRules.bonusReturn+"%，合計 "+(SteelRules.baseReturn+SteelRules.bonusReturn)+"%。個人返還依實際落點計算。"));
     }else if(kind==="result"){
-      const total=document.createElement("div");total.className="end-score";total.textContent=two(lastTower.floor);
+      const total=document.createElement("div");total.className="end-score";total.textContent=two(best);
       const unit=document.createElement("small");unit.textContent="F";total.append(unit);
-      content.append(total,paragraph("首次登榜請輸入玩家 ID。之後每次完工突破個人紀錄，成績都會自動更新。"));
+      content.append(total,paragraph("這是你在此瀏覽器的最高樓層。首次登榜請輸入玩家 ID，之後每座塔結束時會自動同步新紀錄。"));
       rankPanel(true);
     }else if(kind==="ranking"){
       if(board.available){
+        if(canEnroll())content.append(button("首次登榜 · "+best+"F",()=>show("result")));
         rankPanel(false);
-        if(lastTower&&!board.player)content.append(button("用上座塔的成績登榜",()=>show("result")));
       }else content.append(paragraph("共用排行榜尚未開放。你可以在「遊玩紀錄」查看這台裝置的成績。"));
     }else if(kind==="history")listRows(content,history);
     if(!modal.open)modal.showModal();
   }
+  rankAction.addEventListener("click",()=>show(canEnroll()?"result":"ranking"));
   $("field").addEventListener("pointerdown",e=>{if(e.isPrimary&&e.button===0&&s.mode==="aim"&&!outOfCredit()){e.preventDefault();$("field").focus({preventScroll:true});act();}});
   action.addEventListener("click",act);
   document.addEventListener("keydown",e=>{
