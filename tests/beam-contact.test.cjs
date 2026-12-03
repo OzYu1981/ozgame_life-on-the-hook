@@ -32,10 +32,13 @@ test("an odd-width beam moving across a half-pixel uses the same snap as the spr
   }
 });
 
-test("narrow contact holds in proportion to support; full support always holds", () => {
-  for (let width = 1; width <= config.balanceWidth; width++) {
-    assert.equal(SteelRules.holdsAfterRock(width, width, () => assert.fail("unnecessary draw")), true);
-    assert.equal(SteelRules.holdsAfterRock(width, 10, () => width / 10 - 0.001), true);
-    assert.equal(SteelRules.holdsAfterRock(width, 10, () => width / 10), false);
+test("a one-pixel cut can support the next floor on either edge", () => {
+  const foundation = { x: 0, width: config.maxWidth };
+  for (const side of [-1, 1]) {
+    const cut = judge(foundation, side * (foundation.width - 1));
+    assert.equal(cut.kind, "cut");
+    assert.equal(cut.width, 1);
+    assert.deepEqual(judge(cut, cut.x), { kind: "perfect", x: cut.x, width: 1 });
+    assert.equal(judge(cut, cut.x + side).kind, "miss");
   }
 });

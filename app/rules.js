@@ -4,7 +4,6 @@ globalThis.SteelRules = (() => {
   const config = Object.freeze({
     maxWidth:158, swing:187, floorHeight:22,
     dropDuration:.56, cameraDuration:.64, settleDuration:.72, missDuration:2, returnDuration:1,
-    balanceWidth:4, balanceDuration:1.05, slipDuration:.32,
     initialCredit:100000, stakes:Object.freeze([10,20,50,100]),
     milestone:10, bonusGrowth:1.25, contribution:.10
   });
@@ -62,8 +61,5 @@ globalThis.SteelRules = (() => {
       clip:{dir:Math.sign(offset),width:overhang,x:offset<0?left+overhang/2:left+top.width-overhang/2}
     };
   }
-  function holdsAfterRock(supported,width,random=Math.random){
-    return supported===width||random()<supported/width;
-  }
-  return {config,speeds,baseReturn,bonusReturn,startSwing,advanceSwing,beamLeft,judge,holdsAfterRock};
+  return {config,speeds,baseReturn,bonusReturn,startSwing,advanceSwing,beamLeft,judge};
 })();

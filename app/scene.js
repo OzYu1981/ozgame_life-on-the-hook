@@ -184,8 +184,7 @@ window.createSteelScene = function(canvas, {background,craneArt}) {
     // Recover the unloaded hook towards its fixed sheave after release.
     const afterMiss=s.mode==="returning"?Math.max(0,s.age-cfg.missDuration):0;
     const missed=s.mode==="miss"||s.mode==="returning";
-    let freeAge=s.mode==="fall"?s.age:s.fallTime+(missed?afterMiss:s.age);
-    if(s.contact&&s.mode!=="balance")freeAge+=cfg.balanceDuration+(missed?cfg.slipDuration:0);
+    const freeAge=s.mode==="fall"?s.age:s.fallTime+(missed?afterMiss:s.age);
     const dx=detached?s.x*Math.exp(-freeAge*4):s.x;
     const length=rope-(detached?Math.min(20,freeAge*65):0);
     const hookX=center+dx,hookY=boomY+Math.sqrt(length*length-dx*dx)+7;
@@ -198,17 +197,6 @@ window.createSteelScene = function(canvas, {background,craneArt}) {
         rect(end-2,hangY-2,4,3,"#d6a45e");
       }
       girder(flyX,hangY,s.beamWidth,true);
-    }else if(s.contact&&(s.mode==="balance"||s.mode==="slip"||missed)){
-      const pivotX=cx(s.contact.x),pivotY=Math.round(baseY-s.releaseFloor*row);
-      const dir=s.contact.clip?.dir??(s.floor%2?-1:1);
-      const rocking=s.mode==="balance";
-      const t=rocking?Math.min(1,s.age/cfg.balanceDuration):0;
-      const slip=rocking?0:s.mode==="slip"?Math.min(1,s.age/cfg.slipDuration):1;
-      const angle=dir*(Math.sin(t*Math.PI*4)*(.22-.08*t)+.55*slip*slip+.7*afterMiss);
-      ctx.save();
-      ctx.translate(pivotX+dir*slip*(s.contact.width+9),pivotY+17*slip*slip+420*afterMiss+460*afterMiss*afterMiss);
-      ctx.rotate(reduce?angle*.16:angle);ctx.translate(-pivotX,-pivotY);
-      girder(flyX,pivotY-row,s.beamWidth,true);ctx.restore();
     }else if(s.mode==="fall"||missed){
       const target=baseY-s.releaseFloor*row-row;
       const y=s.mode==="fall"?hangY+Math.max(0,target-hangY)*Math.min(1,s.age/s.fallTime)**2:target+420*afterMiss+460*afterMiss*afterMiss;
